@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex"><title>병원 영업 지도 · 영업대상</title></head>
+<body>
+<style>
+  :root{
+    --navy:#1a2b4a; --navy-light:#28406b; --teal:#0f9b8e; --teal-light:#e6f7f5;
+    --red:#e2574c; --gold:#e0a721; --gray-50:#f7f8fa; --gray-100:#eef0f3; --gray-300:#d7dbe1;
+    --gray-500:#8b93a1; --gray-700:#4a5261; --gray-900:#1f2430; --white:#fff;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Malgun Gothic',sans-serif;color:var(--gray-900);}
+  #app{display:flex;height:100vh;width:100vw;overflow:hidden;position:relative;}
+  #sidebar{width:400px;min-width:400px;background:var(--white);display:flex;flex-direction:column;border-right:1px solid var(--gray-300);z-index:10;box-shadow:2px 0 8px rgba(0,0,0,0.06);}
+  #map{flex:1;height:100%;}
+  .sb-header{background:var(--navy);color:#fff;padding:16px 18px 14px;}
+  .sb-header h1{font-size:16px;margin:0 0 4px;font-weight:700;letter-spacing:-0.2px;}
+  .sb-header .sub{font-size:12px;color:#b9c3d6;}
+  .stat-row{display:flex;gap:8px;margin-top:10px;}
+  .stat-chip{flex:1;background:rgba(255,255,255,0.08);border-radius:8px;padding:6px 8px;font-size:11px;}
+  .stat-chip b{display:block;font-size:15px;font-weight:700;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;}
+  .dot-current{background:#2b6fd1;} .dot-target{background:var(--red);} .dot-vip{background:var(--gold);}
+
+  .sb-controls{padding:12px 16px;border-bottom:1px solid var(--gray-100);}
+  #searchInput{width:100%;padding:9px 12px;border:1px solid var(--gray-300);border-radius:8px;font-size:13px;outline:none;}
+  #searchInput:focus{border-color:var(--teal);}
+  .filter-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;align-items:center;}
+  .filter-row label{display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--gray-700);}
+  #guFilter{margin-top:8px;width:100%;padding:7px 8px;border:1px solid var(--gray-300);border-radius:8px;font-size:12px;color:var(--gray-700);}
+  #specFilter{margin-top:8px;width:100%;padding:7px 8px;border:1px solid var(--gray-300);border-radius:8px;font-size:12px;color:var(--gray-700);}
+  #specFilter.active{border-color:var(--teal);color:var(--navy);font-weight:600;background:var(--teal-light);}
+  .filter-selects{display:flex;gap:8px;margin-top:8px;}
+  .filter-selects select{flex:1;min-width:0;padding:7px 8px;border:1px solid var(--gray-300);border-radius:8px;font-size:12px;color:var(--gray-700);background:#fff;}
+  .filter-selects select.active{border-color:var(--teal);color:var(--navy);font-weight:600;background:var(--teal-light);}
+  #guFilter.active{border-color:var(--teal);color:var(--navy);font-weight:600;background:var(--teal-light);}
+  .clear-filters{margin-top:8px;width:100%;padding:7px 0;background:var(--gray-100);color:var(--gray-700);border:none;border-radius:8px;font-size:11.5px;font-weight:600;cursor:pointer;display:none;}
+  .clear-filters:hover{background:var(--gray-300);}
+  .clear-filters.show{display:block;}
+
+  #resultList{flex:0 0 auto;max-height:34%;overflow-y:auto;border-bottom:1px solid var(--gray-100);}
+  .result-hint{padding:14px 16px;font-size:12px;color:var(--gray-500);}
+  .result-item{padding:9px 16px;border-bottom:1px solid var(--gray-100);cursor:pointer;font-size:12.5px;}
+  .result-item:hover{background:var(--teal-light);}
+  .result-item .rname{font-weight:600;color:var(--gray-900);}
+  .result-item .raddr{color:var(--gray-500);font-size:11px;margin-top:2px;}
+
+  #detailPanel{flex:1;overflow-y:auto;padding:18px 16px 30px;display:none;}
+  #detailPanel.show{display:block;}
+  #emptyState{display:none;}
+
+  .badge{display:inline-block;padding:4px 11px;border-radius:20px;font-size:12.5px;font-weight:700;color:#fff;}
+  .badge-current{background:#2b6fd1;} .badge-target{background:var(--red);} .badge-vip{background:var(--gold);color:#3a2c00;}
+
+  .d-name{font-size:20px;font-weight:800;margin:10px 0 2px;color:var(--navy);}
+  .d-addr{font-size:14px;color:var(--gray-700);margin-bottom:14px;line-height:1.55;}
+  .info-grid{display:grid;grid-template-columns:78px 1fr;gap:10px 12px;font-size:14.5px;margin-bottom:18px;}
+  .info-grid .k{color:var(--gray-500);font-size:13px;}
+  .info-grid .v{color:var(--gray-900);font-weight:500;font-size:14.5px;line-height:1.5;}
+
+  .visit-box{background:var(--gray-50);border-radius:12px;padding:14px;margin-top:6px;}
+  .visit-btns{display:flex;gap:8px;margin-bottom:12px;}
+  .btn{flex:1;padding:11px 0;border:none;border-radius:9px;font-size:13.5px;font-weight:700;cursor:pointer;transition:opacity .15s;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btn-in{background:var(--teal);color:#fff;}
+  .btn-visit{width:100%;background:var(--teal);color:#fff;font-size:14.5px;padding:13px 0;} .btn-visit:active{opacity:.7;} .visit-del{background:none;border:none;color:var(--gray-500);font-size:13px;cursor:pointer;padding:0 4px;} .visit-del:hover{color:var(--red);} 
+  .btn-out{background:var(--red);color:#fff;}
+  .live-timer{text-align:center;font-size:12px;color:var(--teal);font-weight:700;margin:-4px 0 12px;}
+
+  .visit-stats{display:flex;gap:8px;margin-bottom:12px;}
+  .vstat{flex:1;background:#fff;border:1px solid var(--gray-100);border-radius:8px;padding:8px;text-align:center;}
+  .vstat b{display:block;font-size:16px;color:var(--navy);}
+  .vstat span{font-size:10.5px;color:var(--gray-500);}
+
+  .history-title{font-size:12px;font-weight:700;color:var(--gray-700);margin:14px 0 6px;}
+  .history-list{max-height:220px;overflow-y:auto;}
+  .history-item{display:flex;justify-content:space-between;font-size:11.5px;padding:7px 9px;background:#fff;border:1px solid var(--gray-100);border-radius:7px;margin-bottom:5px;}
+  .history-item .hi-left{color:var(--gray-700);}
+  .history-item .hi-dur{color:var(--teal);font-weight:700;}
+  .no-history{font-size:11.5px;color:var(--gray-500);padding:8px 0;}
+
+  .export-btn{width:100%;margin-top:14px;padding:9px 0;background:var(--navy);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;}
+  .export-btn:hover{background:var(--navy-light);}
+
+  .kakao-tip{background:var(--navy);color:#fff;font-weight:700;font-size:12.5px;padding:5px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.3);white-space:nowrap;}
+  .kakao-hovertip{background:rgba(31,36,48,0.92);color:#fff;font-size:12px;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,0.25);}
+  #mapCard{position:absolute;top:16px;right:16px;width:372px;max-width:calc(100% - 32px);max-height:calc(100vh - 32px);overflow-y:auto;background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.22);padding:18px 18px 26px;z-index:150;display:none;}
+  #mapCard.show{display:block;}
+  #mapCard.show ~ #resetViewBtn{display:none !important;}
+  .card-close{position:absolute;top:10px;right:12px;width:30px;height:30px;border:none;background:#eef0f3;color:#333;border-radius:50%;font-size:20px;line-height:1;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center;}
+  .card-close:hover{background:#e2e5ea;}
+  #resetViewBtn{position:absolute;top:14px;right:14px;z-index:800;display:none;background:var(--navy);color:#fff;border:none;padding:10px 16px;border-radius:24px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,0.25);}
+  #resetViewBtn:hover{background:var(--navy-light);}
+  @keyframes pulse{0%{box-shadow:0 0 0 3px rgba(226,87,76,0.5);}50%{box-shadow:0 0 0 9px rgba(226,87,76,0.1);}100%{box-shadow:0 0 0 3px rgba(226,87,76,0.5);}}
+
+  ::-webkit-scrollbar{width:6px;} ::-webkit-scrollbar-thumb{background:var(--gray-300);border-radius:3px;}
+
+  /* ===== 모바일/태블릿 반응형 ===== */
+  @media (max-width: 820px){
+    html,body{height:auto;overflow-x:hidden;}
+    #app{flex-direction:column;height:auto;min-height:100vh;overflow:visible;}
+    #map{width:100%;height:45vh;flex:0 0 auto;order:1;position:sticky;top:0;z-index:5;}
+    #mapCard{position:fixed;top:auto;left:0;right:0;bottom:0;width:100%;max-width:100%;max-height:76vh;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.28);padding:16px 16px 30px;z-index:300;}
+    #mapCard .d-name{font-size:21px;} #mapCard .d-addr{font-size:14.5px;} #mapCard .info-grid{font-size:15.5px;grid-template-columns:80px 1fr;} #mapCard .card-close{width:34px;height:34px;font-size:22px;}
+    #sidebar{width:100%;min-width:0;order:2;flex:0 0 auto;height:auto;overflow:visible;border-right:none;border-top:1px solid var(--gray-300);box-shadow:none;}
+    #resultList{max-height:none;overflow:visible;padding-bottom:96px;}
+    #emptyState{display:none;}
+    #detailPanel{padding:16px 16px 120px;} #detailPanel .d-name{font-size:22px;} #detailPanel .d-addr{font-size:15px;} #detailPanel .info-grid{font-size:16px;grid-template-columns:82px 1fr;gap:12px 12px;} #detailPanel .info-grid .k{font-size:14px;} #detailPanel .info-grid .v{font-size:16px;}
+    #resetViewBtn{top:auto;bottom:calc(48vh + 12px);right:12px;padding:8px 14px;font-size:12.5px;}
+    .sb-header h1{font-size:15px;}
+    .info-grid{grid-template-columns:70px 1fr;}
+    /* 터치 대상 키우기 */
+    #searchInput{padding:11px 12px;font-size:15px;}
+    .result-item{padding:12px 16px;font-size:13.5px;}
+    .btn{padding:13px 0;font-size:14.5px;}
+    .filter-row{gap:14px;font-size:13px;}
+  }
+  @media (max-width: 480px){
+    #map{height:46vh;}
+    #resetViewBtn{bottom:calc(54vh + 10px);}
+    #sidebar{border-top:2px solid var(--gray-300);}
+  }
+  #routeFab{position:fixed;right:14px;bottom:16px;z-index:1500;background:var(--red);color:#fff;border:none;border-radius:24px;padding:11px 16px;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;}
+  #myLocBtn{position:fixed;right:14px;bottom:62px;z-index:1500;background:#fff;color:var(--navy);border:1px solid var(--gray-300);border-radius:24px;padding:10px 14px;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.2);cursor:pointer;}
+  #myLocBtn:active{background:var(--gray-50);}
+  .myloc-dot{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;animation:mylocPulse 1.6s infinite;}
+  @keyframes mylocPulse{0%{box-shadow:0 0 0 0 rgba(26,115,232,.5);}70%{box-shadow:0 0 0 13px rgba(26,115,232,0);}100%{box-shadow:0 0 0 0 rgba(26,115,232,0);}}
+  #mylocToast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:8px 14px;border-radius:18px;font-size:12px;z-index:2100;display:none;max-width:80vw;text-align:center;}
+  #routePanel{position:fixed;left:0;right:0;bottom:0;max-height:72vh;background:#fff;box-shadow:0 -4px 18px rgba(0,0,0,.18);z-index:1600;transform:translateY(102%);transition:transform .22s;display:flex;flex-direction:column;border-radius:16px 16px 0 0;}
+  #routePanel.show{transform:translateY(0);}
+  @media(min-width:821px){#routePanel{left:auto;right:16px;width:390px;bottom:16px;max-height:76vh;border-radius:14px;border:1px solid var(--gray-300);}}
+  .rp-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--gray-100);} .rp-head b{color:var(--navy);font-size:15px;} #rpClose{border:none;background:none;font-size:18px;cursor:pointer;color:var(--gray-500);}
+  .rp-actions{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap;} .rp-actions button{flex:1;min-width:92px;background:var(--teal);color:#fff;border:none;border-radius:8px;padding:10px;font-size:12.5px;font-weight:700;cursor:pointer;} .rp-actions button.ghost{background:var(--gray-100);color:var(--gray-700);}
+  .rp-info{padding:4px 16px 8px;font-size:12.5px;color:var(--navy);font-weight:600;}
+  .rp-list{overflow-y:auto;padding:0 10px 18px;} .rp-item{display:flex;align-items:flex-start;gap:9px;padding:9px 6px;border-bottom:1px solid var(--gray-100);} .rp-n{flex:0 0 22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;} .rp-nm{flex:1;font-size:12.5px;color:var(--gray-900);line-height:1.5;} .rp-gu{color:var(--gray-500);font-size:11px;} .rp-nav{font-size:11.5px;color:var(--teal);font-weight:600;text-decoration:none;} .rp-del{border:none;background:none;color:var(--gray-500);cursor:pointer;font-size:14px;} .rp-empty{padding:18px;color:var(--gray-500);font-size:12.5px;text-align:center;line-height:1.6;}
+  .route-detail-btn{margin:0 0 14px;background:var(--red);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;} .route-detail-btn.in{background:var(--gray-700);}
+  .route-num{background:var(--red);color:#fff;border:2px solid #fff;border-radius:50%;width:24px;height:24px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35);}
+  .mini-btn{background:var(--red);color:#fff;border:none;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+</style><style>
+#authGate{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0d2a4a,#114e63);display:flex;align-items:center;justify-content:center;font-family:'Noto Sans KR',-apple-system,sans-serif;}
+#authGate .auth-card{background:#fff;border-radius:18px;padding:34px 30px 28px;width:320px;max-width:88vw;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center;}
+#authGate .auth-logo{font-size:30px;margin-bottom:6px;}
+#authGate .auth-title{font-size:19px;font-weight:800;color:#0d2a4a;}
+#authGate .auth-sub{font-size:12.5px;color:#6b7684;margin:8px 0 20px;line-height:1.5;}
+#authGate input{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #d4d9e0;border-radius:10px;font-size:15px;outline:none;}
+#authGate input:focus{border-color:#1f9d8e;}
+#authGate button{width:100%;margin-top:12px;padding:13px 0;background:#1f9d8e;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;}
+#authGate button:active{opacity:.8;}
+#authGate #authErr{color:#e2574c;font-size:12.5px;margin-top:12px;min-height:16px;font-weight:600;}
+#authLogout{position:fixed;bottom:10px;left:10px;z-index:9000;background:rgba(13,42,74,.85);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+*{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;}
+input,textarea{-webkit-user-select:text;-moz-user-select:text;-ms-user-select:text;user-select:text;}
+img{-webkit-user-drag:none;user-drag:none;}
+</style>
+<style>#sidebar{overflow-y:auto} #q,.sb-controls select{width:100%;margin-top:8px;padding:9px 10px;border:1px solid var(--gray-300);border-radius:8px;font-size:13px;background:#fff} #openRange input{flex:1;padding:6px} .sb-controls button{padding:7px 10px;border-radius:8px;border:1px solid var(--gray-300);background:#fff;font-size:12px;font-weight:700} .clear-filters.show{display:block} @media(max-width:820px){#sidebar{overflow:visible}}</style>
+<div id="authGate">
+  <div class="auth-card">
+    <div class="auth-logo">🔒</div>
+    <div class="auth-title">서울지점 영업지도</div>
+    <div class="auth-sub">허가된 사용자만 접속할 수 있습니다.<br>비밀번호를 입력하세요.</div>
+    <input type="password" id="authPw" placeholder="비밀번호" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="authBtn">접속</button>
+    <div id="authErr"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var SALT='envitec-seoul-2026::';
+  var USERS=[
+    {n:'김병학', h:'da960d4353b10134e44dac35f38efd5b14d7f03b5fe2e2edd478b9c0571d67ff'},
+    {n:'황의진', h:'069376eed3ff949b02db13610276a3900c1c0f66ff11a47af095f527d3e7939b'}
+  ];
+  var KEY='mapAuth_v2';
+  function sha(t){return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0');}).join('');});}
+  function addLogout(name){
+    if(document.getElementById('authLogout'))return;
+    var b=document.createElement('button');b.id='authLogout';b.textContent='🔓 '+name+' · 로그아웃';
+    b.addEventListener('click',function(){try{localStorage.removeItem(KEY);}catch(e){} location.reload();});
+    document.body.appendChild(b);
+  }
+  function pass(name){
+    try{localStorage.setItem(KEY,name);}catch(e){}
+    window.__authUser=name;
+    var g=document.getElementById('authGate'); if(g) g.remove();
+    addLogout(name);
+  }
+  try{var saved=localStorage.getItem(KEY); if(saved && USERS.some(function(u){return u.n===saved;})){pass(saved);}}catch(e){}
+  var btn=document.getElementById('authBtn'), pw=document.getElementById('authPw'), err=document.getElementById('authErr');
+  function tryLogin(){
+    var v=(pw.value||'').trim(); if(!v)return;
+    sha(SALT+v).then(function(h){
+      var u=USERS.find(function(u){return u.h===h;});
+      if(u){pass(u.n);} else {err.textContent='비밀번호가 올바르지 않습니다.'; pw.value=''; pw.focus();}
+    });
+  }
+  if(btn){ btn.addEventListener('click',tryLogin); pw.addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin();}); setTimeout(function(){if(pw)pw.focus();},120); }
+  // ---- 소스 복사 방지(기본 차단) ----
+  document.addEventListener('contextmenu',function(e){e.preventDefault();});
+  document.addEventListener('copy',function(e){ if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return; e.preventDefault();});
+  document.addEventListener('dragstart',function(e){e.preventDefault();});
+  document.addEventListener('keydown',function(e){
+    var k=(e.key||'').toLowerCase();
+    if(e.key==='F12'){e.preventDefault();return;}
+    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(k==='u'||k==='s'||k==='p')){e.preventDefault();return;}
+    if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(k==='i'||k==='j'||k==='c')){e.preventDefault();return;}
+  });
+})();
+</script>
+
+<div id="app">
+<div id="sidebar">
+ <div class="sb-header"><h1>병원 영업 지도 · 영업대상</h1><div class="sub">기존 거래처를 뺀 신규 영업대상</div><div class="stat-row" id="statRow"></div></div>
+ <div class="sb-controls">
+  <input id="q" type="text" placeholder="병원명 / 주소 / 수집업체 검색" autocomplete="off">
+  <select id="fBranch"></select><select id="fGu"></select>
+  <select id="fOpen"><option value="">개설일자(전체)</option><option value="3">최근 3개월 개설</option><option value="6">최근 6개월 개설</option><option value="12">최근 1년 개설</option><option value="36">최근 3년 개설</option><option value="range">기간 직접 선택</option></select>
+  <div id="openRange" style="display:none;gap:6px;margin-top:6px"><input type="date" id="openFrom"><input type="date" id="openTo"></div>
+  <div style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px">의사 수 <input id="docMin" type="number" min="0" placeholder="최소" style="width:70px;padding:6px">~<input id="docMax" type="number" min="0" placeholder="최대" style="width:70px;padding:6px">명</div>
+  <select id="fKind"></select><select id="fSpec"></select>
+  <select id="fVisit"><option value="">방문상태(전체)</option><option value="none">미방문</option><option value="done">방문함</option><option value="old">예전 방문기록 있음</option><option value="방문">방문</option><option value="자료전달">자료전달</option><option value="견적제출">견적제출</option><option value="협의중">협의중</option><option value="계약성사">계약성사</option><option value="보류">보류</option><option value="거절">거절</option></select>
+  <label style="font-size:12px;display:block;margin-top:8px"><input type="checkbox" id="fCheck"> 거래 확인 필요한 곳 빼기</label>
+  <select id="colorBy"><option value="visit">색 구분: 방문상태</option><option value="open">색 구분: 개설시기</option><option value="docs">색 구분: 의사 수</option></select>
+  <div id="legend" style="display:flex;flex-wrap:wrap;gap:4px 9px;font-size:10px;margin-top:6px"></div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button id="btnSheet">⚙ 시트 연결</button><button id="btnPull">⟳ 기록 불러오기</button><button id="btnData">📂 데이터 바꾸기</button></div>
+  <button id="clearFilters" class="clear-filters show">▲ 필터 초기화</button>
+ </div>
+ <div id="resultList"></div>
+</div>
+<div id="map"></div><div id="mapCard"></div>
+</div>
+<button id="routeFab">🚗 동선 0</button><button id="myLocBtn">📍 내 위치</button>
+<div id="routePanel"><div class="rp-head"><b>🚗 오늘 방문 동선</b><button id="rpClose">✕</button></div><div class="rp-actions"><button id="rpOpt">가까운 순서</button><button id="rpDraw">지도에 경로</button><button id="rpClear" class="ghost">전체 비우기</button></div><div id="rpInfo" class="rp-info"></div><div id="rpList" class="rp-list"></div></div>
+<div id="dataGate" style="display:none;position:fixed;inset:0;z-index:9500;background:#0d2a4a;color:#fff;align-items:center;justify-content:center;text-align:center;padding:24px;flex-direction:column;gap:14px"><b style="font-size:18px">영업데이터 파일을 선택해 주세요</b><span style="font-size:13px">처음 한 번만 고르면 이 기기에 저장돼요.</span><input type="file" id="fileInput" accept=".json,application/json"></div>
+<div id="toast" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:70px;z-index:100000;background:#222;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;max-width:86vw"></div>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=5b2fa9238df845cf3cd971e611b1a655&libraries=clusterer&autoload=false"></script>
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i);};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+var STATUS=['방문','자료전달','견적제출','협의중','계약성사','보류','거절'];
+var SCOL={'방문':'#2b6fd1','자료전달':'#0f9b8e','견적제출':'#7b4fc0','협의중':'#e0a721','계약성사':'#1f9d5c','보류':'#8a94a6','거절':'#444b57'};
+var NONE='#e2574c';
+var SPEC=[['성형외과','성형외과'],['피부과','피부과'],['치과','치과'],['한방병원','한방병원'],['한의원','한의원'],['정형외과','정형외과'],['신경외과','신경외과'],['이비인후','이비인후과'],['안과','안과'],['산부인','산부인과'],['여성','산부인과'],['비뇨','비뇨의학과'],['소아','소아청소년과'],['가정의학','가정의학과'],['통증','통증의학과'],['재활','재활의학과'],['정신','정신건강의학과'],['신경과','신경과'],['영상','영상의학과'],['내과','내과'],['외과','외과'],['요양','요양병원'],['보건','보건소·지소'],['병원','병원'],['의원','의원(일반)']];
+function specOf(n){for(var i=0;i<SPEC.length;i++){if(n.indexOf(SPEC[i][0])>=0)return SPEC[i][1];}return '기타';}
+var DATA=[],BY={},records={},queue=[],map,clusterer,markers={},selected=null,filtered=[],ROUTE=[];
+function ls(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}}
+function ss(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){toast('휴대폰 저장 공간이 부족해요');}}
+records=ls('sm_records',{});queue=ls('sm_queue',[]);
+var cfg=ls('sm_cfg',{url:'',key:''});
+function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){t.style.display='none';},3000);}
+/* ---- 데이터 파일: 이 기기에만 저장 ---- */
+function idb(cb){var r=indexedDB.open('salesmap',1);r.onupgradeneeded=function(){r.result.createObjectStore('k');};r.onsuccess=function(){cb(r.result);};r.onerror=function(){cb(null);};}
+function saveData(d){idb(function(db){if(db)db.transaction('k','readwrite').objectStore('k').put(d,'data');});}
+function loadData(cb){idb(function(db){if(!db)return cb(null);var q=db.transaction('k').objectStore('k').get('data');q.onsuccess=function(){cb(q.result||null);};q.onerror=function(){cb(null);};});}
+function parse(d){
+  var F=d.fields;
+  DATA=d.rows.map(function(r){var o={};F.forEach(function(f,i){o[f]=r[i];});o.spec=specOf(o.name);return o;});
+  BY={};DATA.forEach(function(x){BY[x.id]=x;});
+}
+$('fileInput').addEventListener('change',function(e){
+  var f=e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var d=JSON.parse(rd.result);if(!d.fields||!d.rows)throw 0;saveData(d);start(d);}catch(err){toast('영업데이터 파일이 아니에요');}};
+  rd.readAsText(f);
+});
+/* ---- 필터 ---- */
+function fill(sel,label,list){var v=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+list.map(function(x){return '<option value="'+esc(x[0])+'">'+esc(x[0])+' ('+x[1].toLocaleString()+')</option>';}).join('');sel.value=v;}
+function counts(key,arr){var c={};arr.forEach(function(d){if(d[key])c[d[key]]=(c[d[key]]||0)+1;});return Object.keys(c).sort().map(function(k){return [k,c[k]];});}
+function options(){
+  var b=$('fBranch').value, base=DATA.filter(function(d){return !b||d.branch===b;});
+  fill($('fGu'),'지역(전체)',counts('gu',base));
+  fill($('fKind'),'종별(전체)',counts('kind',base));
+  fill($('fSpec'),'진료과목(전체)',counts('spec',base));
+}
+function rec(id){return records[id]&&records[id].length?records[id][records[id].length-1]:null;}
+function ym(n){var d=new Date();d.setMonth(d.getMonth()-n);return d.toISOString().slice(0,10);}
+function match(d){
+  var v;
+  if((v=$('fBranch').value)&&d.branch!==v)return false;
+  if((v=$('fGu').value)&&d.gu!==v)return false;
+  if((v=$('fKind').value)&&d.kind!==v)return false;
+  if((v=$('fSpec').value)&&d.spec!==v)return false;
+  v=$('fOpen').value;
+  if(v==='range'){var a=$('openFrom').value,z=$('openTo').value;if((a||z)&&!d.open)return false;if(a&&d.open<a)return false;if(z&&d.open>z)return false;}
+  else if(v){if(!d.open||d.open<ym(+v))return false;}
+  var lo=$('docMin').value,hi=$('docMax').value;
+  if(lo!==''&&(d.docs===''||d.docs<+lo))return false;
+  if(hi!==''&&(d.docs===''||d.docs>+hi))return false;
+  v=$('fVisit').value;
+  var r=rec(d.id);
+  if(v==='none'&&(r||d.old))return false;
+  if(v==='done'&&!r)return false;
+  if(v==='old'&&!d.old)return false;
+  if(v&&STATUS.indexOf(v)>=0&&(!r||r.status!==v))return false;
+  if($('fCheck').checked&&d.check)return false;
+  var q=$('q').value.trim();
+  if(q&&d.name.indexOf(q)<0&&d.addr.indexOf(q)<0&&(d.vendor||'').indexOf(q)<0)return false;
+  return true;
+}
+/* ---- 마커 색상 ---- */
+function color(d){
+  var mode=$('colorBy').value,r=rec(d.id);
+  if(r)return SCOL[r.status]||'#2b6fd1';
+  if(mode==='open'){if(!d.open)return '#8a94a6';if(d.open>=ym(12))return '#e2574c';if(d.open>=ym(36))return '#f08c2e';if(d.open>=ym(120))return '#2b6fd1';return '#5b6b82';}
+  if(mode==='docs'){var n=d.docs===''?0:d.docs;if(n>=10)return '#7b4fc0';if(n>=5)return '#e2574c';if(n>=2)return '#f08c2e';return '#2b6fd1';}
+  return d.old?'#e0a721':NONE;
+}
+function legend(){
+  var m=$('colorBy').value;
+  var L=m==='open'?[['#e2574c','1년 이내 개설'],['#f08c2e','1~3년'],['#2b6fd1','3~10년'],['#5b6b82','10년 이상']]:m==='docs'?[['#2b6fd1','의사 1명 이하'],['#f08c2e','2~4명'],['#e2574c','5~9명'],['#7b4fc0','10명 이상']]:[[NONE,'미방문'],['#e0a721','예전 방문기록']].concat(STATUS.map(function(s){return [SCOL[s],s];}));
+  $('legend').innerHTML=L.map(function(x){return '<span style="display:inline-flex;align-items:center;gap:3px"><i style="width:9px;height:9px;border-radius:50%;background:'+x[0]+'"></i>'+x[1]+'</span>';}).join('');
+}
+var imgCache={};
+function img(c,big){var k=c+big;if(imgCache[k])return imgCache[k];var s=big?34:18,h=s/2;
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+s+'" height="'+s+'"><circle cx="'+h+'" cy="'+h+'" r="'+(h-3)+'" fill="'+c+'" stroke="#fff" stroke-width="'+(big?4:2)+'"/></svg>';
+  return imgCache[k]=new kakao.maps.MarkerImage('data:image/svg+xml,'+encodeURIComponent(svg),new kakao.maps.Size(s,s),{offset:new kakao.maps.Point(h,h)});}
+var mkItem=new Map();
+function marker(d){
+  var m=markers[d.id];
+  if(!m){m=markers[d.id]=new kakao.maps.Marker({position:new kakao.maps.LatLng(d.lat,d.lng),image:img(color(d),false),title:d.name});mkItem.set(m,d);kakao.maps.event.addListener(m,'click',function(){select(d.id,false);});}
+  else m.setImage(img(color(d),false));
+  return m;
+}
+function itemHtml(d){var r=rec(d.id);return '<div class="result-item" data-id="'+d.id+'"><div class="rname"><span class="dot" style="background:'+color(d)+'"></span>'+esc(d.name)+(r?' <span style="color:var(--teal);font-size:11px">· '+esc(r.status)+' '+esc(r.date.slice(5))+'</span>':'')+'</div><div class="raddr">'+esc(d.kind)+' · 의사 '+esc(d.docs)+'명 · '+esc(d.open)+' 개설<br>'+esc(d.addr)+'</div></div>';}
+function list(items,label){
+  var shown=items.slice(0,200);
+  $('resultList').innerHTML='<div class="result-hint" style="font-weight:700;position:sticky;top:0;background:var(--gray-50)">'+label+' '+items.length.toLocaleString()+'곳 <button id="addAll" style="float:right">🚗 동선담기</button></div>'+shown.map(itemHtml).join('')+(items.length>200?'<div class="result-hint">처음 200곳만 보여요. 지역이나 조건을 좁혀 주세요.</div>':'');
+  $('addAll').onclick=function(){if(items.length>50)return toast('50곳 이하로 좁힌 뒤 담아 주세요');items.forEach(function(d){if(ROUTE.indexOf(d.id)<0)ROUTE.push(d.id);});routeSync();};
+}
+function refresh(fit){
+  filtered=DATA.filter(match);
+  legend();
+  clusterer.clear();
+  clusterer.addMarkers(filtered.filter(function(d){return d.lat;}).map(marker));
+  list(filtered,'조건에 맞는 병원');
+  var done=Object.keys(records).filter(function(k){return records[k].length&&BY[k];}).length;
+  $('statRow').innerHTML='<div class="stat-chip">영업대상<b>'+DATA.length.toLocaleString()+'</b></div><div class="stat-chip">선택<b>'+filtered.length.toLocaleString()+'</b></div><div class="stat-chip">방문<b>'+done+'</b></div>'+(queue.length?'<div class="stat-chip">시트 대기<b>'+queue.length+'</b></div>':'');
+  if(fit&&$('fGu').value){var bb=new kakao.maps.LatLngBounds(),n=0;filtered.forEach(function(d){if(d.lat){bb.extend(new kakao.maps.LatLng(d.lat,d.lng));n++;}});if(n)map.setBounds(bb);}
+}
+/* ---- 상세 · 방문기록 ---- */
+var hi=null;
+function select(id,pan){
+  var d=BY[id];if(!d)return;selected=id;
+  var p=d.lat?new kakao.maps.LatLng(d.lat,d.lng):null;
+  if(hi)hi.setMap(null);
+  if(p){hi=new kakao.maps.Marker({position:p,image:img(color(d),true),zIndex:1000,map:map});if(pan){map.setLevel(3);map.panTo(p);}}
+  detail();$('mapCard').classList.add('show');$('mapCard').scrollTop=0;
+}
+function row(k,v){return v===''||v==null?'':'<div class="k">'+k+'</div><div class="v">'+esc(v)+'</div>';}
+function detail(){
+  var d=BY[selected],h=(records[d.id]||[]).slice().reverse();
+  var today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  $('mapCard').innerHTML='<button class="card-close" id="cardClose">×</button><span class="badge badge-target">'+esc(d.branch)+' · '+esc(d.kind)+'</span><div class="d-name">'+esc(d.name)+'</div><div class="d-addr">'+esc(d.addr)+'</div>'
+  +(d.check?'<div style="background:#fff4d6;padding:8px;border-radius:8px;font-size:12px;margin:6px 0">⚠ 방문 전 거래 여부 확인: '+esc(d.check)+'</div>':'')
+  +'<button class="route-detail-btn'+(ROUTE.indexOf(d.id)>-1?' in':'')+'" id="btnRoute">'+(ROUTE.indexOf(d.id)>-1?'🚗 동선에서 빼기':'🚗 동선에 추가')+'</button>'
+  +'<div class="info-grid"><div class="k">연락처</div><div class="v">'+(d.phone?'<a href="tel:'+esc(String(d.phone).replace(/[^0-9+]/g,''))+'">'+esc(d.phone)+'</a>':'-')+'</div>'
+  +row('진료과',d.spec)+row('개설일자',d.open)+row('의사 수',d.docs===''?'':d.docs+'명')+row('병상 수',d.beds)+row('수집업체',d.vendor)+row('처분처',d.burner)+row('월배출량',d.amount)+row('계약조건',d.terms)+row('예전 방문일',d.lastOld)+row('방문 위치',d.where)+row('담당자',d.card)+row('예전 비고',d.memo)+'</div>'
+  +'<div class="visit-box"><label style="display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:8px"><input type="checkbox" id="vDone" style="width:20px;height:20px">방문했어요</label>'
+  +'<input type="date" id="vDate" value="'+today+'" style="width:100%;padding:8px;margin-bottom:6px">'
+  +'<select id="vStatus" style="width:100%;padding:8px;margin-bottom:6px">'+STATUS.map(function(s){return '<option>'+s+'</option>';}).join('')+'</select>'
+  +'<textarea id="vMemo" rows="3" placeholder="진전 상황, 만난 사람, 다음 할 일" style="width:100%;box-sizing:border-box;padding:8px"></textarea>'
+  +'<button class="btn btn-visit" id="btnSave">방문기록 저장</button>'
+  +'<div class="history-title">방문 이력</div><div class="history-list">'+(h.length?h.map(function(v){return '<div class="history-item"><div class="hi-left">🗓️ '+esc(v.date)+' · '+esc(v.user)+' · <b>'+esc(v.status)+'</b>'+(v.memo?'<br>'+esc(v.memo):'')+'</div></div>';}).join(''):'<div class="no-history">아직 기록이 없어요.</div>')+'</div></div>';
+  $('cardClose').onclick=function(){$('mapCard').classList.remove('show');if(hi)hi.setMap(null);selected=null;};
+  $('btnRoute').onclick=function(){var i=ROUTE.indexOf(d.id);if(i>-1)ROUTE.splice(i,1);else ROUTE.push(d.id);routeSync();detail();};
+  $('btnSave').onclick=function(){
+    if(!$('vDone').checked)return toast('"방문했어요"를 체크해 주세요');
+    var v={rid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),id:d.id,date:$('vDate').value,user:window.__authUser||'',status:$('vStatus').value,memo:$('vMemo').value.trim(),branch:d.branch,name:d.name,gu:d.gu,addr:d.addr,phone:d.phone,saved:new Date().toISOString()};
+    (records[d.id]=records[d.id]||[]).push(v);ss('sm_records',records);
+    queue.push(v);ss('sm_queue',queue);
+    refresh();select(d.id,false);
+    if(!cfg.url)toast('휴대폰에 저장했어요. 시트 연결을 하면 함께 올라가요');else flush();
+  };
+}
+/* ---- 구글 시트 ---- */
+function api(body){return fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:cfg.key},body))}).then(function(r){return r.json();}).then(function(j){if(!j.ok)throw new Error(j.error||'error');return j;});}
+var sending=false;
+function flush(){
+  if(!cfg.url||sending||!queue.length)return Promise.resolve();
+  sending=true;var batch=queue.slice(0,50);
+  return api({action:'add',records:batch}).then(function(){var ids={};batch.forEach(function(v){ids[v.rid]=1;});queue=queue.filter(function(v){return !ids[v.rid];});ss('sm_queue',queue);sending=false;toast('구글 시트에 저장했어요');refresh();if(queue.length)return flush();})
+  .catch(function(e){sending=false;toast(e.message==='bad key'?'접속 코드가 시트와 달라요':'시트에 못 올렸어요. 휴대폰에 남겨 두고 다시 보낼게요');});
+}
+function pull(){
+  if(!cfg.url)return toast('먼저 시트 연결을 해 주세요');
+  flush().then(function(){return api({action:'list'});}).then(function(j){
+    var all={};j.records.concat(queue).forEach(function(v){(all[v.id]=all[v.id]||{})[v.rid]=v;});
+    records={};Object.keys(all).forEach(function(id){records[id]=Object.keys(all[id]).map(function(k){return all[id][k];}).sort(function(a,b){return (a.date+a.saved).localeCompare(b.date+b.saved);});});
+    ss('sm_records',records);refresh();toast('시트의 기록을 불러왔어요');
+  }).catch(function(){toast('시트에서 불러오지 못했어요');});
+}
+$('btnSheet').onclick=function(){
+  var u=prompt('구글 시트 웹 앱 주소(…/exec)',cfg.url);if(u===null)return;
+  if(u&&u.indexOf('https://script.google.com/')!==0)return toast('https://script.google.com/ 으로 시작해야 해요');
+  var k=prompt('시트 스크립트에 정한 접속 코드',cfg.key);if(k===null)return;
+  cfg={url:u.trim(),key:k.trim()};ss('sm_cfg',cfg);if(cfg.url)pull();
+};
+$('btnPull').onclick=pull;
+/* ---- 동선 ---- */
+var line=null,nums=[];
+function d2(a,b){var x=(a.lat-b.lat)*111000,y=(a.lng-b.lng)*88800;return Math.sqrt(x*x+y*y);}
+function routeSync(){$('routeFab').textContent='🚗 동선 '+ROUTE.length;if($('routePanel').classList.contains('show'))routeRender();}
+function routeRender(){
+  var p=ROUTE.map(function(i){return BY[i];}),t=0;for(var i=0;i+1<p.length;i++)if(p[i].lat&&p[i+1].lat)t+=d2(p[i],p[i+1]);
+  $('rpInfo').textContent=p.length+'곳 · 직선거리 약 '+(t/1000).toFixed(1)+'km';
+  $('rpList').innerHTML=p.map(function(d,i){return '<div class="rp-item"><span class="rp-n">'+(i+1)+'</span><div class="rp-nm">'+esc(d.name)+' <span class="rp-gu">'+esc(d.gu)+'</span><br>'+(d.lat?'<a class="rp-nav" target="_blank" rel="noopener" href="https://map.kakao.com/link/to/'+encodeURIComponent(d.name)+','+d.lat+','+d.lng+'">길안내</a>':'')+'</div><button class="rp-del" data-id="'+d.id+'">✕</button></div>';}).join('')||'<div class="rp-empty">병원 상세에서 동선에 추가해 주세요.</div>';
+}
+function optimize(){
+  var go=function(sp){var p=ROUTE.map(function(i){return BY[i];}).filter(function(d){return d.lat;}),out=[],cur=sp||p[0];while(p.length){var b=0;for(var i=1;i<p.length;i++)if(d2(cur,p[i])<d2(cur,p[b]))b=i;cur=p.splice(b,1)[0];out.push(cur.id);}ROUTE=out.concat(ROUTE.filter(function(i){return !BY[i].lat;}));routeSync();};
+  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(q){go({lat:q.coords.latitude,lng:q.coords.longitude});},function(){go(null);},{timeout:4500});else go(null);
+}
+function draw(){
+  if(line)line.setMap(null);nums.forEach(function(o){o.setMap(null);});nums=[];
+  var p=ROUTE.map(function(i){return BY[i];}).filter(function(d){return d.lat;});if(!p.length)return;
+  var path=p.map(function(d){return new kakao.maps.LatLng(d.lat,d.lng);}),bb=new kakao.maps.LatLngBounds();path.forEach(function(x){bb.extend(x);});
+  line=new kakao.maps.Polyline({path:path,strokeWeight:5,strokeColor:'#e2574c',strokeOpacity:.9,map:map});
+  path.forEach(function(x,i){nums.push(new kakao.maps.CustomOverlay({position:x,yAnchor:1.3,content:'<div class="route-num">'+(i+1)+'</div>',map:map}));});
+  map.setBounds(bb);$('routePanel').classList.remove('show');
+}
+$('routeFab').onclick=function(){$('routePanel').classList.add('show');routeRender();};
+$('routePanel').addEventListener('click',function(e){var t=e.target;
+  if(t.id==='rpClose')$('routePanel').classList.remove('show');
+  if(t.id==='rpOpt')optimize();if(t.id==='rpDraw')draw();
+  if(t.id==='rpClear'){ROUTE=[];if(line)line.setMap(null);nums.forEach(function(o){o.setMap(null);});routeSync();}
+  if(t.classList.contains('rp-del')){ROUTE.splice(ROUTE.indexOf(t.dataset.id),1);routeSync();}
+});
+var me=null;
+$('myLocBtn').onclick=function(){navigator.geolocation.getCurrentPosition(function(q){var p=new kakao.maps.LatLng(q.coords.latitude,q.coords.longitude);if(me)me.setMap(null);me=new kakao.maps.CustomOverlay({position:p,content:'<div class="myloc-dot"></div>',map:map,zIndex:2000});map.setLevel(4);map.panTo(p);},function(){toast('위치를 가져올 수 없어요. 위치 권한을 확인해 주세요');},{enableHighAccuracy:true,timeout:8000});};
+/* ---- 시작 ---- */
+var started=false;
+function start(d){
+  parse(d);$('dataGate').style.display='none';
+  fill($('fBranch'),'지점(전체)',counts('branch',DATA));
+  if(!$('fBranch').value)$('fBranch').value='서울지점';
+  options();refresh();
+  if(!started){started=true;
+    ['fGu','fKind','fSpec','fOpen','fVisit','colorBy','fCheck','openFrom','openTo','docMin','docMax'].forEach(function(i){$(i).addEventListener('change',function(){$('openRange').style.display=$('fOpen').value==='range'?'flex':'none';refresh(i==='fGu');});});
+    $('fBranch').addEventListener('change',function(){$('fGu').value='';options();refresh();});
+    var t;$('q').addEventListener('input',function(){clearTimeout(t);t=setTimeout(refresh,300);});
+    $('clearFilters').onclick=function(){['fGu','fKind','fSpec','fOpen','fVisit','openFrom','openTo','docMin','docMax','q'].forEach(function(i){$(i).value='';});$('fCheck').checked=false;$('openRange').style.display='none';refresh();};
+    $('resultList').addEventListener('click',function(e){var it=e.target.closest('.result-item');if(it)select(it.dataset.id,true);});
+    $('btnData').onclick=function(){$('fileInput').click();};
+    if(cfg.url)pull();
+  }
+}
+kakao.maps.load(function(){
+  map=new kakao.maps.Map($('map'),{center:new kakao.maps.LatLng(37.5518,126.9918),level:8});
+  map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
+  clusterer=new kakao.maps.MarkerClusterer({map:map,averageCenter:false,disableClickZoom:true,minLevel:2,gridSize:45});
+  kakao.maps.event.addListener(clusterer,'clusterclick',function(c){var items=c.getMarkers().map(function(m){return mkItem.get(m);}).filter(Boolean);list(items,'📍 선택 구역');$('resultList').scrollIntoView({behavior:'smooth',block:'nearest'});});
+  loadData(function(d){if(d)start(d);else $('dataGate').style.display='flex';});
+});
+window.addEventListener('online',function(){flush();});
+})();
+
+</script>
+</body></html>
