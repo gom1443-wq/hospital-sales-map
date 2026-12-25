@@ -146,7 +146,8 @@
 #authGate button{width:100%;margin-top:12px;padding:13px 0;background:#1f9d8e;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;}
 #authGate button:active{opacity:.8;}
 #authGate #authErr{color:#e2574c;font-size:12.5px;margin-top:12px;min-height:16px;font-weight:600;}
-#authLogout{position:fixed;bottom:10px;left:10px;z-index:9000;background:rgba(13,42,74,.85);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+#authLogout{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;}
+.sb-header{position:relative;}
 *{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;}
 input,textarea{-webkit-user-select:text;-moz-user-select:text;-ms-user-select:text;user-select:text;}
 img{-webkit-user-drag:none;user-drag:none;}
@@ -175,7 +176,9 @@ img{-webkit-user-drag:none;user-drag:none;}
     if(document.getElementById('authLogout'))return;
     var b=document.createElement('button');b.id='authLogout';b.textContent='🔓 '+name+' · 로그아웃';
     b.addEventListener('click',function(){try{localStorage.removeItem(KEY);}catch(e){} location.reload();});
-    document.body.appendChild(b);
+    // 목록을 가리지 않게 제목 칸 안에 넣는다 (자동 로그인 때는 아직 화면이 만들어지기 전이다)
+    var put=function(){document.querySelector('.sb-header').appendChild(b);};
+    if(document.querySelector('.sb-header'))put();else document.addEventListener('DOMContentLoaded',put);
   }
   function pass(name){
     try{localStorage.setItem(KEY,name);}catch(e){}
