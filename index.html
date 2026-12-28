@@ -284,10 +284,17 @@ function openOptions(){
   var b=$('fBranch').value,Y={},M={};
   var base=DATA.filter(function(d){return !b||d.branch===b;});
   base.forEach(function(d){if(d.open){var y=d.open.slice(0,4);Y[y]=(Y[y]||0)+1;}});
-  pick($('fYear'),'개설연도(전체)',Object.keys(Y).sort().reverse().map(function(y){return [y,y+'년 개설',Y[y]];}));
+  var sum=0; // 고른 연도부터 최근까지 모두 포함한다
+  pick($('fYear'),'개설연도(전체)',Object.keys(Y).sort().reverse().map(function(y){sum+=Y[y];return [y,y+'년 이후',sum];}));
   var y=$('fYear').value;
-  if(y)base.forEach(function(d){if(d.open.slice(0,4)===y){var m=d.open.slice(5,7);M[m]=(M[m]||0)+1;}});
-  pick($('fMonth'),'개설월(전체)',Object.keys(M).sort().map(function(m){return [m,+m+'월 개설',M[m]];}));
+  if(y)base.forEach(function(d){if(d.open.slice(0,4)>=y){var m=d.open.slice(0,7);M[m]=(M[m]||0)+1;}});
+  var fm=$('fMonth'),mv=fm.value,last='',h='<option value="">개설월(전체)</option>';
+  Object.keys(M).sort().reverse().forEach(function(m){
+    var k=m.slice(0,4);
+    if(k!==last){h+=(last?'</optgroup>':'')+'<optgroup label="'+k+'년"><option value="'+k+'">'+k+'년 전체 ('+Y[k].toLocaleString()+')</option>';last=k;}
+    h+='<option value="'+m+'">'+k+'년 '+(+m.slice(5))+'월 ('+M[m].toLocaleString()+')</option>';
+  });
+  fm.innerHTML=h+(last?'</optgroup>':'');fm.value=mv;if(fm.selectedIndex<0)fm.value='';
   $('fMonth').disabled=!y;
   var L=[];for(var i=0;i<=10;i++)L.push([String(i),'의사 '+i+'명']);
   pick($('fDocs'),'의사 수(전체)',L.concat(DOCR).map(function(x){return [x[0],x[1],base.filter(function(d){return docHit(d.docs,x[0]);}).length];}).filter(function(x){return x[2];}));
@@ -300,8 +307,8 @@ function match(d){
   if((v=$('fGu').value)&&d.gu!==v)return false;
   if((v=$('fKind').value)&&d.kind!==v)return false;
   if((v=$('fSpec').value)&&d.spec!==v)return false;
-  if((v=$('fYear').value)&&d.open.slice(0,4)!==v)return false;
-  if((v=$('fMonth').value)&&d.open.slice(5,7)!==v)return false;
+  if((v=$('fYear').value)&&(!d.open||d.open.slice(0,4)<v))return false;
+  if((v=$('fMonth').value)&&d.open.indexOf(v)!==0)return false;
   v=$('fOpen').value;
   if(v==='range'){var a=$('openFrom').value,z=$('openTo').value;if((a||z)&&!d.open)return false;if(a&&d.open<a)return false;if(z&&d.open>z)return false;}
   else if(v){if(!d.open||d.open<ym(+v))return false;}
