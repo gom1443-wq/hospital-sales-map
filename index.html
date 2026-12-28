@@ -211,7 +211,7 @@ img{-webkit-user-drag:none;user-drag:none;}
 
 <div id="app">
 <div id="sidebar">
- <div class="sb-header"><h1>병원 영업 지도 · 영업대상</h1><div class="sub">기존 거래처를 뺀 신규 영업대상</div><div class="stat-row" id="statRow"></div></div>
+ <div class="sb-header"><h1>병원 영업 지도 · 영업대상</h1><div class="sub" id="subTitle">기존 거래처를 뺀 신규 영업대상</div><div class="stat-row" id="statRow"></div></div>
  <div class="sb-controls">
   <input id="q" type="text" placeholder="병원명 / 주소 / 수집업체 검색" autocomplete="off">
   <select id="fBranch"></select><select id="fGu"></select>
@@ -344,7 +344,7 @@ function marker(d){
   else m.setImage(img(color(d),false));
   return m;
 }
-function itemHtml(d){var r=rec(d.id);return '<div class="result-item" data-id="'+d.id+'"><div class="rname"><span class="dot" style="background:'+color(d)+'"></span>'+esc(d.name)+(r?' <span style="color:var(--teal);font-size:11px">· '+esc(r.status)+' '+esc(r.date.slice(5))+'</span>':'')+'</div><div class="raddr">'+esc(d.kind)+' · 의사 '+esc(d.docs)+'명 · '+esc(d.open)+' 개설<br>'+esc(d.addr)+'</div></div>';}
+function itemHtml(d){var r=rec(d.id);return '<div class="result-item" data-id="'+d.id+'"><div class="rname"><span class="dot" style="background:'+color(d)+'"></span>'+esc(d.name)+(r?' <span style="color:var(--teal);font-size:11px">· '+esc(r.status)+' '+esc(r.date.slice(5))+'</span>':'')+crmTag(d.id)+'</div><div class="raddr">'+esc(d.kind)+' · 의사 '+esc(d.docs)+'명 · '+esc(d.open)+' 개설<br>'+esc(d.addr)+'</div></div>';}
 function list(items,label){
   var shown=items.slice(0,200);
   $('resultList').innerHTML='<div class="result-hint" style="font-weight:700;position:sticky;top:0;background:var(--gray-50)">'+label+' '+items.length.toLocaleString()+'곳 <button id="addAll" style="float:right">🚗 동선담기</button></div>'+shown.map(itemHtml).join('')+(items.length>200?'<div class="result-hint">처음 200곳만 보여요. 지역이나 조건을 좁혀 주세요.</div>':'');
@@ -375,7 +375,7 @@ function row(k,v){return v===''||v==null?'':'<div class="k">'+k+'</div><div clas
 function detail(){
   var d=BY[selected],h=(records[d.id]||[]).slice().reverse();
   var today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
-  $('mapCard').innerHTML='<button class="card-close" id="cardClose">×</button><span class="badge badge-target">'+esc(d.branch)+' · '+esc(d.kind)+'</span><div class="d-name">'+esc(d.name)+'</div>'+(d.open?'<div style="font-size:15px;font-weight:700;color:var(--teal);margin:4px 0 6px">🗓️ 개설일자 '+(+d.open.slice(0,4))+'년 '+(+d.open.slice(5,7))+'월 '+(+d.open.slice(8,10))+'일</div>':'')+'<div class="d-addr">'+esc(d.addr)+'</div>'
+  $('mapCard').innerHTML='<button class="card-close" id="cardClose">×</button><span class="badge badge-target">'+esc(d.branch)+' · '+esc(d.kind)+'</span><div class="d-name">'+esc(d.name)+'</div>'+(d.open?'<div style="font-size:15px;font-weight:700;color:var(--teal);margin:4px 0 6px">🗓️ 개설일자 '+(+d.open.slice(0,4))+'년 '+(+d.open.slice(5,7))+'월 '+(+d.open.slice(8,10))+'일</div>':'')+'<div class="d-addr">'+esc(d.addr)+'</div><div id="crmBox"></div>'
   +(d.check?'<div style="background:#fff4d6;padding:8px;border-radius:8px;font-size:12px;margin:6px 0">⚠ 방문 전 거래 여부 확인: '+esc(d.check)+'</div>':'')
   +'<button class="route-detail-btn'+(ROUTE.indexOf(d.id)>-1?' in':'')+'" id="btnRoute">'+(ROUTE.indexOf(d.id)>-1?'🚗 동선에서 빼기':'🚗 동선에 추가')+'</button>'
   +'<div class="info-grid"><div class="k">연락처</div><div class="v">'+(d.phone?'<a href="tel:'+esc(String(d.phone).replace(/[^0-9+]/g,''))+'">'+esc(d.phone)+'</a>':'-')+'</div>'
@@ -385,12 +385,15 @@ function detail(){
   +'<select id="vStatus" style="width:100%;padding:8px;margin-bottom:6px">'+STATUS.map(function(s){return '<option>'+s+'</option>';}).join('')+'</select>'
   +'<textarea id="vMemo" rows="3" placeholder="진전 상황, 만난 사람, 다음 할 일" style="width:100%;box-sizing:border-box;padding:8px"></textarea>'
   +'<button class="btn btn-visit" id="btnSave">방문기록 저장</button>'
-  +'<div class="history-title">방문 이력</div><div class="history-list">'+(h.length?h.map(function(v){return '<div class="history-item"><div class="hi-left">🗓️ '+esc(v.date)+' · '+esc(v.user)+' · <b>'+esc(v.status)+'</b>'+(v.memo?'<br>'+esc(v.memo):'')+'</div></div>';}).join(''):'<div class="no-history">아직 기록이 없어요.</div>')+'</div></div>';
+  +'<div class="history-title">방문 이력</div><div class="history-list">'+(h.length?h.map(function(v){return '<div class="history-item"><div class="hi-left">🗓️ '+esc(v.date)+' · '+esc(v.user)+' · <b>'+esc(v.status)+'</b>'+(v.crmState&&v.crmState!=='완료'?' <span style="color:#b26a00">· CRM '+esc(v.crmState)+'</span>':'')+(v.memo?'<br>'+esc(v.memo):'')+'</div></div>';}).join(''):'<div class="no-history">아직 기록이 없어요.</div>')+'</div></div>';
+  crmBox();
   $('cardClose').onclick=function(){$('mapCard').classList.remove('show');if(hi)hi.setMap(null);selected=null;};
   $('btnRoute').onclick=function(){var i=ROUTE.indexOf(d.id);if(i>-1)ROUTE.splice(i,1);else ROUTE.push(d.id);routeSync();detail();};
   $('btnSave').onclick=function(){
     if(!$('vDone').checked)return toast('"방문했어요"를 체크해 주세요');
+    if(!$('vDate').value)return toast('방문일을 골라 주세요');
     var v={rid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),id:d.id,date:$('vDate').value,user:window.__authUser||'',status:$('vStatus').value,memo:$('vMemo').value.trim(),branch:d.branch,name:d.name,gu:d.gu,addr:d.addr,phone:d.phone,saved:new Date().toISOString()};
+    if(cfg.test)v.test=true;
     (records[d.id]=records[d.id]||[]).push(v);ss('sm_records',records);
     queue.push(v);ss('sm_queue',queue);
     refresh();select(d.id,false);
@@ -399,26 +402,105 @@ function detail(){
 }
 /* ---- 구글 시트 ---- */
 function api(body){return fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:cfg.key},body))}).then(function(r){return r.json();}).then(function(j){if(!j.ok)throw new Error(j.error||'error');return j;});}
+function fail(e){toast(e.message==='bad key'?'접속 코드가 시트와 달라요':/[가-힣]/.test(e.message)?e.message:'시트에 연결하지 못했어요. 기록은 이 기기에 남아 있어요');}
+/* ---- CRM 연결: 이름·지역·주소·전화로 앱 병원과 CRM 고객을 잇는다 ---- */
+var CRM=null,CBY={},CLINK={};
+function nameKey(n){return String(n).replace(/\([^)]*\)/g,'').replace(/의료법인|사회복지법인|학교법인|재단법인|[^가-힣A-Za-z0-9]/g,'').toLowerCase();}
+function phoneKey(p){return String(p||'').replace(/\D/g,'').replace(/^0+/,'');}
+function roadKey(a){var m=String(a||'').replace(/(로|길)\s+(\d+번길)/,'$1$2').match(/([가-힣0-9.·]+(?:로|길))\s*(\d+(?:-\d+)?)/);return m?m[1]+' '+m[2]:'';}
+function inRegion(c,d){
+  var t=String(c.region||c.addr||'').trim().split(/\s+/).slice(0,2);if(!t[0])return false;
+  return d.addr.indexOf(t[0].slice(0,2))===0&&(!t[1]||d.addr.indexOf(t[1])>=0);
+}
+function linkCrm(customers,hospitals,manual){
+  var N={},P={},R={},out={},add=function(m,k,d){if(k)(m[k]=m[k]||[]).push(d);};
+  hospitals.forEach(function(d){d.nk=nameKey(d.name);add(N,d.nk,d);add(P,phoneKey(d.phone),d);add(R,roadKey(d.addr),d);});
+  customers.forEach(function(c){
+    var nk=nameKey(c.name),rk=roadKey(c.addr),pk=phoneKey(c.phone),near=function(d){return inRegion(c,d);},road=function(d){return rk&&roadKey(d.addr)===rk;};
+    var one=function(l){if(l.length>1){var x=l.filter(road);if(x.length)l=x;}return l.length===1?l[0]:null;};
+    var d=one((N[nk]||[]).filter(near))
+      ||one((R[rk]||[]).filter(function(d){return near(d)&&nk.length>2&&d.nk.length>2&&(d.nk.indexOf(nk)>=0||nk.indexOf(d.nk)>=0);}))
+      ||(pk.length>6?one((P[pk]||[]).filter(near)):null);
+    if(!d)return;
+    var old=out[d.id]&&CBY[out[d.id]];
+    if(!old||((c.last||{}).k||0)>((old.last||{}).k||0))out[d.id]=c.id;
+  });
+  Object.keys(manual).forEach(function(h){if(manual[h])out[h]=manual[h];else delete out[h];});
+  return out;
+}
+function crmTag(id){var c=CBY[CLINK[id]];return c?' <span style="color:#7b4fc0;font-size:11px">· CRM '+esc(c.owner||'담당 미정')+'</span>':'';}
+function loadCrm(){
+  return api({action:'crm'}).then(function(j){
+    if(!j.customers){CRM=[];return;} // CRM 연동 이전 스크립트
+    CRM=j.customers;CBY={};CRM.forEach(function(c){CBY[c.id]=c;});
+    CLINK=linkCrm(CRM,DATA,j.links||{});
+    if(cfg.book!==j.book){
+      // 연결된 시트가 바뀌면 시험 기록은 버리고, 나머지 기록은 새 시트로 모두 다시 보낸다
+      queue=[];
+      Object.keys(records).forEach(function(id){records[id]=records[id].filter(function(v){return j.test||!v.test;});records[id].forEach(function(v){delete v.crm;delete v.crmState;queue.push(v);});});
+      cfg.book=j.book;ss('sm_records',records);ss('sm_queue',queue);
+    }
+    cfg.test=!!j.test;ss('sm_cfg',cfg);subTitle();
+  });
+}
+function subTitle(){$('subTitle').textContent=cfg.url&&cfg.test?'🧪 시험 모드 — 실제 CRM에는 기록되지 않아요':'기존 거래처를 뺀 신규 영업대상';}
+function crmBox(){
+  var el=$('crmBox'),d=BY[selected];if(!el||!d)return;
+  if(!cfg.url||(CRM&&!CRM.length)){el.innerHTML='';return;}
+  var box=function(h){el.innerHTML='<div style="background:#f4effb;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55;margin-bottom:12px">'+h+'</div>';};
+  if(!CRM)return box('CRM 정보를 불러오는 중이에요…');
+  var c=CBY[CLINK[d.id]],btn='style="border:1px solid var(--gray-300);background:#fff;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;margin:4px 4px 0 0"';
+  if(c){
+    box('<b>CRM '+esc(c.id)+' · '+esc(c.name)+'</b><br>담당 <b>'+esc(c.owner||'미정')+'</b> · '+esc([c.kind,c.state,c.stage?'단계 '+c.stage+(c.progress?'('+c.progress+')':''):''].filter(Boolean).join(' · '))
+      +(c.last?'<br>최근 활동 '+esc(c.last.date)+' '+esc(c.last.user)+' · '+esc(c.last.type)+(c.last.memo?'<br>'+esc(c.last.memo):''):'<br>활동 기록 없음')+'<br><button id="crmOff" '+btn+'>다른 병원이에요 (연결 끊기)</button>');
+    $('crmOff').onclick=function(){setLink(d,'');};
+    return;
+  }
+  box('<b>CRM에 연결된 고객이 없어요</b><br>방문을 저장하면 CRM의 "앱 방문기록" 탭에 모아 둬요.<br><input id="crmQ" placeholder="CRM에 있다면 이름이나 고객ID로 찾기" autocomplete="off" style="width:100%;margin-top:6px;padding:8px;border:1px solid var(--gray-300);border-radius:7px;font-size:13px"><div id="crmHits"></div>');
+  var show=function(){
+    var q=nameKey($('crmQ').value),rk=roadKey(d.addr);
+    var hits=CRM.filter(function(c){var n=nameKey(c.name);return q?(n.indexOf(q)>=0||c.id.toLowerCase()===q):inRegion(c,d)&&((rk&&roadKey(c.addr)===rk&&n.slice(0,2)===d.nk.slice(0,2))||(n.length>2&&(n.indexOf(d.nk)>=0||d.nk.indexOf(n)>=0)));}).slice(0,6);
+    $('crmHits').innerHTML=hits.map(function(c){return '<button data-c="'+esc(c.id)+'" '+btn+'>'+esc(c.id+' '+c.name+' · '+c.region+' · '+(c.owner||'담당 미정'))+' 연결</button>';}).join('')||(q?'<div style="margin-top:6px">찾는 고객이 없어요</div>':'');
+  };
+  $('crmQ').oninput=show;show();
+  $('crmHits').onclick=function(e){var id=e.target.getAttribute('data-c');if(id)setLink(d,id);};
+}
+function setLink(d,cid){
+  if(sending)return toast('기록을 보내는 중이에요. 잠시 뒤 다시 눌러 주세요');
+  toast(cid?'CRM에 연결하는 중이에요…':'연결을 끊는 중이에요…');
+  api({action:'link',id:d.id,name:d.name,crm:cid,user:window.__authUser||''}).then(function(j){
+    if(cid){CLINK[d.id]=cid;(records[d.id]||[]).forEach(function(v){if(v.crmState==='확인 필요(CRM에 없음)'){v.crmState='완료';v.crm=cid;}});ss('sm_records',records);}else delete CLINK[d.id];
+    if(selected===d.id)crmBox();refresh();
+    toast(cid?'연결했어요'+(j.moved?'. 모아 둔 방문기록 '+j.moved+'건도 CRM에 올렸어요':''):'연결을 끊었어요');
+  }).catch(fail);
+}
 var sending=false;
 function flush(){
   if(!cfg.url||sending||!queue.length)return Promise.resolve();
-  sending=true;var batch=queue.slice(0,50);
-  return api({action:'add',records:batch}).then(function(){var ids={};batch.forEach(function(v){ids[v.rid]=1;});queue=queue.filter(function(v){return !ids[v.rid];});ss('sm_queue',queue);sending=false;toast('구글 시트에 저장했어요');refresh();if(queue.length)return flush();})
-  .catch(function(e){sending=false;toast(e.message==='bad key'?'접속 코드가 시트와 달라요':'시트에 못 올렸어요. 휴대폰에 남겨 두고 다시 보낼게요');});
+  sending=true;var batch;
+  return (CRM?Promise.resolve():loadCrm()).then(function(){
+    batch=queue.slice(0,20);batch.forEach(function(v){v.crm=CLINK[v.id]||'';});
+    return batch.length?api({action:'add',records:batch}):{};
+  }).then(function(j){
+    var ids={};batch.forEach(function(v){ids[v.rid]=1;if(CRM.length)v.crmState=v.crm?'완료':'확인 필요(CRM에 없음)';});
+    queue=queue.filter(function(v){return !ids[v.rid];});ss('sm_queue',queue);ss('sm_records',records);sending=false;
+    toast(!CRM.length?'구글 시트에 저장했어요':j.wait?'CRM에 없는 병원이라 "앱 방문기록" 탭에 모아 뒀어요':'CRM 영업활동로그에 기록했어요');
+    refresh();if(queue.length)return flush();
+  }).catch(function(e){sending=false;fail(e);});
 }
 function pull(){
   if(!cfg.url)return toast('먼저 시트 연결을 해 주세요');
-  flush().then(function(){return api({action:'list'});}).then(function(j){
+  loadCrm().then(flush).then(function(){return api({action:'list'});}).then(function(j){
     var all={};j.records.concat(queue).forEach(function(v){(all[v.id]=all[v.id]||{})[v.rid]=v;});
     records={};Object.keys(all).forEach(function(id){records[id]=Object.keys(all[id]).map(function(k){return all[id][k];}).sort(function(a,b){return (a.date+a.saved).localeCompare(b.date+b.saved);});});
-    ss('sm_records',records);refresh();toast('시트의 기록을 불러왔어요');
-  }).catch(function(){toast('시트에서 불러오지 못했어요');});
+    ss('sm_records',records);refresh();crmBox();toast(CRM.length?'CRM과 연결했어요 (고객 '+CRM.length.toLocaleString()+'곳 중 '+Object.keys(CLINK).length.toLocaleString()+'곳이 지도에 있어요)':'시트의 기록을 불러왔어요');
+  }).catch(fail);
 }
 $('btnSheet').onclick=function(){
   var u=prompt('구글 시트 웹 앱 주소(…/exec)',cfg.url);if(u===null)return;
   if(u&&u.indexOf('https://script.google.com/')!==0)return toast('https://script.google.com/ 으로 시작해야 해요');
   var k=prompt('시트 스크립트에 정한 접속 코드',cfg.key);if(k===null)return;
-  cfg={url:u.trim(),key:k.trim()};ss('sm_cfg',cfg);if(cfg.url)pull();
+  cfg.url=u.trim();cfg.key=k.trim();CRM=null;CBY={};CLINK={};ss('sm_cfg',cfg);subTitle();if(cfg.url)pull();else refresh();
 };
 $('btnPull').onclick=pull;
 /* ---- 동선 ---- */
@@ -468,7 +550,7 @@ function start(d){
     $('clearFilters').onclick=function(){['fGu','fKind','fSpec','fYear','fMonth','fOpen','fDocs','fVisit','openFrom','openTo','q'].forEach(function(i){$(i).value='';});openOptions();$('fCheck').checked=false;$('openRange').style.display='none';refresh();};
     $('resultList').addEventListener('click',function(e){var it=e.target.closest('.result-item');if(it)select(it.dataset.id,true);});
     $('btnData').onclick=function(){$('fileInput').click();};
-    if(cfg.url)pull();
+    subTitle();if(cfg.url)pull();
   }
 }
 kakao.maps.load(function(){
