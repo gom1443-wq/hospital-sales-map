@@ -215,7 +215,7 @@ img{-webkit-user-drag:none;user-drag:none;}
  <div class="sb-controls">
   <input id="q" type="text" placeholder="병원명 / 주소 / 수집업체 검색" autocomplete="off">
   <select id="fBranch"></select><select id="fGu"></select>
-  <div style="display:flex;gap:6px"><select id="fYear" style="flex:1;min-width:0"></select><select id="fMonth" style="flex:1;min-width:0" disabled></select></div>
+  <div style="display:flex;gap:6px"><select id="fYear" style="flex:1;min-width:0"></select><select id="fMonth" style="flex:1;min-width:0"></select></div>
   <select id="fOpen"><option value="">최근·기간으로 찾기</option><option value="3">최근 3개월 개설</option><option value="6">최근 6개월 개설</option><option value="12">최근 1년 개설</option><option value="36">최근 3년 개설</option><option value="range">기간 직접 선택</option></select>
   <div id="openRange" style="display:none;gap:6px;margin-top:6px"><input type="date" id="openFrom"><input type="date" id="openTo"></div>
   <select id="fDocs"></select>
@@ -287,15 +287,9 @@ function openOptions(){
   var sum=0; // 고른 연도부터 최근까지 모두 포함한다
   pick($('fYear'),'개설연도(전체)',Object.keys(Y).sort().reverse().map(function(y){sum+=Y[y];return [y,y+'년 이후',sum];}));
   var y=$('fYear').value;
-  if(y)base.forEach(function(d){if(d.open.slice(0,4)>=y){var m=d.open.slice(0,7);M[m]=(M[m]||0)+1;}});
-  var fm=$('fMonth'),mv=fm.value,last='',h='<option value="">개설월(전체)</option>';
-  Object.keys(M).sort().reverse().forEach(function(m){
-    var k=m.slice(0,4);
-    if(k!==last){h+=(last?'</optgroup>':'')+'<optgroup label="'+k+'년"><option value="'+k+'">'+k+'년 전체 ('+Y[k].toLocaleString()+')</option>';last=k;}
-    h+='<option value="'+m+'">'+k+'년 '+(+m.slice(5))+'월 ('+M[m].toLocaleString()+')</option>';
-  });
-  fm.innerHTML=h+(last?'</optgroup>':'');fm.value=mv;if(fm.selectedIndex<0)fm.value='';
-  $('fMonth').disabled=!y;
+  base.forEach(function(d){if(d.open&&d.open.slice(0,4)>=y){var m=d.open.slice(5,7);M[m]=(M[m]||0)+1;}});
+  // 개설월은 연도와 상관없이 같은 달끼리 묶는다
+  pick($('fMonth'),'개설월(전체)',Object.keys(M).sort().map(function(m){return [m,+m+'월 개설',M[m]];}));
   var L=[];for(var i=0;i<=10;i++)L.push([String(i),'의사 '+i+'명']);
   pick($('fDocs'),'의사 수(전체)',L.concat(DOCR).map(function(x){return [x[0],x[1],base.filter(function(d){return docHit(d.docs,x[0]);}).length];}).filter(function(x){return x[2];}));
 }
@@ -308,7 +302,7 @@ function match(d){
   if((v=$('fKind').value)&&d.kind!==v)return false;
   if((v=$('fSpec').value)&&d.spec!==v)return false;
   if((v=$('fYear').value)&&(!d.open||d.open.slice(0,4)<v))return false;
-  if((v=$('fMonth').value)&&d.open.indexOf(v)!==0)return false;
+  if((v=$('fMonth').value)&&d.open.slice(5,7)!==v)return false;
   v=$('fOpen').value;
   if(v==='range'){var a=$('openFrom').value,z=$('openTo').value;if((a||z)&&!d.open)return false;if(a&&d.open<a)return false;if(z&&d.open>z)return false;}
   else if(v){if(!d.open||d.open<ym(+v))return false;}
@@ -461,13 +455,13 @@ function start(d){
   if(!$('fBranch').value)$('fBranch').value='서울지점';
   options();refresh();
   if(!started){started=true;
-    // 연·월 선택과 최근·기간 선택은 하나만 적용한다
-    $('fYear').addEventListener('change',function(){$('fMonth').value='';$('fOpen').value='';openOptions();});
+    // 연도 선택과 최근·기간 선택은 하나만 적용한다 (개설월은 둘 다와 함께 쓸 수 있다)
+    $('fYear').addEventListener('change',function(){$('fOpen').value='';openOptions();});
     $('fOpen').addEventListener('change',function(){if($('fOpen').value){$('fYear').value='';openOptions();}});
     ['fGu','fKind','fSpec','fYear','fMonth','fOpen','fDocs','fVisit','colorBy','fCheck','openFrom','openTo'].forEach(function(i){$(i).addEventListener('change',function(){$('openRange').style.display=$('fOpen').value==='range'?'flex':'none';refresh(i==='fGu');});});
     $('fBranch').addEventListener('change',function(){$('fGu').value='';options();refresh();});
     var t;$('q').addEventListener('input',function(){clearTimeout(t);t=setTimeout(refresh,300);});
-    $('clearFilters').onclick=function(){['fGu','fKind','fSpec','fYear','fOpen','fDocs','fVisit','openFrom','openTo','q'].forEach(function(i){$(i).value='';});openOptions();$('fCheck').checked=false;$('openRange').style.display='none';refresh();};
+    $('clearFilters').onclick=function(){['fGu','fKind','fSpec','fYear','fMonth','fOpen','fDocs','fVisit','openFrom','openTo','q'].forEach(function(i){$(i).value='';});openOptions();$('fCheck').checked=false;$('openRange').style.display='none';refresh();};
     $('resultList').addEventListener('click',function(e){var it=e.target.closest('.result-item');if(it)select(it.dataset.id,true);});
     $('btnData').onclick=function(){$('fileInput').click();};
     if(cfg.url)pull();
