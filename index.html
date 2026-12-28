@@ -290,8 +290,11 @@ function openOptions(){
   base.forEach(function(d){if(d.open&&d.open.slice(0,4)>=y){var m=d.open.slice(5,7);M[m]=(M[m]||0)+1;}});
   // 개설월은 연도와 상관없이 같은 달끼리 묶는다
   pick($('fMonth'),'개설월(전체)',Object.keys(M).sort().map(function(m){return [m,+m+'월 개설',M[m]];}));
-  var L=[];for(var i=0;i<=10;i++)L.push([String(i),'의사 '+i+'명']);
-  pick($('fDocs'),'의사 수(전체)',L.concat(DOCR).map(function(x){return [x[0],x[1],base.filter(function(d){return docHit(d.docs,x[0]);}).length];}).filter(function(x){return x[2];}));
+}
+// 의사 수 옆 숫자는 의사 수를 뺀 나머지 조건(연도·월·지역 등)에 맞는 병원만 센다
+function docOptions(base){
+  var cur=$('fDocs').value,L=[];for(var i=0;i<=10;i++)L.push([String(i),'의사 '+i+'명']);
+  pick($('fDocs'),'의사 수(전체)',L.concat(DOCR).map(function(x){return [x[0],x[1],base.filter(function(d){return docHit(d.docs,x[0]);}).length];}).filter(function(x){return x[2]||x[0]===cur;}));
 }
 function rec(id){return records[id]&&records[id].length?records[id][records[id].length-1]:null;}
 function ym(n){var d=new Date();d.setMonth(d.getMonth()-n);return d.toISOString().slice(0,10);}
@@ -306,7 +309,6 @@ function match(d){
   v=$('fOpen').value;
   if(v==='range'){var a=$('openFrom').value,z=$('openTo').value;if((a||z)&&!d.open)return false;if(a&&d.open<a)return false;if(z&&d.open>z)return false;}
   else if(v){if(!d.open||d.open<ym(+v))return false;}
-  if((v=$('fDocs').value)&&!docHit(d.docs,v))return false;
   v=$('fVisit').value;
   var r=rec(d.id);
   if(v==='none'&&(r||d.old))return false;
@@ -349,7 +351,9 @@ function list(items,label){
   $('addAll').onclick=function(){if(items.length>50)return toast('50곳 이하로 좁힌 뒤 담아 주세요');items.forEach(function(d){if(ROUTE.indexOf(d.id)<0)ROUTE.push(d.id);});routeSync();};
 }
 function refresh(fit){
-  filtered=DATA.filter(match);
+  var base=DATA.filter(match),dv=$('fDocs').value;
+  docOptions(base);
+  filtered=dv?base.filter(function(d){return docHit(d.docs,dv);}):base;
   legend();
   clusterer.clear();
   clusterer.addMarkers(filtered.filter(function(d){return d.lat;}).map(marker));
